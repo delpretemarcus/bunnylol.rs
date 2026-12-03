@@ -314,6 +314,7 @@ mod cache_tests {
         cfg.user_bindings.insert(
             "gh".to_string(),
             UserBinding::Url {
+                default_arg: None,
                 url: "https://example.com".to_string(),
                 description: None,
                 override_builtin: false,
@@ -323,6 +324,7 @@ mod cache_tests {
         cfg.user_bindings.insert(
             "ig".to_string(),
             UserBinding::Url {
+                default_arg: None,
                 url: "https://example.com".to_string(),
                 description: None,
                 override_builtin: true,
@@ -332,6 +334,7 @@ mod cache_tests {
         cfg.user_bindings.insert(
             "cal-not-a-builtin".to_string(),
             UserBinding::Url {
+                default_arg: None,
                 url: "https://example.com".to_string(),
                 description: None,
                 override_builtin: false,

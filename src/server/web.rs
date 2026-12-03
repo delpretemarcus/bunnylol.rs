@@ -518,6 +518,7 @@ mod tests {
         config.user_bindings.insert(
             name.to_string(),
             UserBinding::Url {
+                default_arg: None,
                 url: url.to_string(),
                 description: None,
                 override_builtin: false,

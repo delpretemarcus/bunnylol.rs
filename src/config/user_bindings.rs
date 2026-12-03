@@ -48,6 +48,9 @@ pub enum UserBinding {
     /// Maps a name to a URL or URL template.
     Url {
         url: String,
+        /// Substituted for `{}` when the user supplies no arguments.
+        #[serde(default, rename = "default")]
+        default_arg: Option<String>,
         #[serde(default)]
         description: Option<String>,
         #[serde(default, rename = "override")]
@@ -122,9 +125,14 @@ impl BunnylolConfig {
     ) -> Option<(ResolvedBinding, bool)> {
         let binding = self.user_bindings.get(name)?;
         let resolved = match binding {
-            UserBinding::Url { url, .. } => {
-                ResolvedBinding::Url(apply_url_template(url, name, full_args))
-            }
+            UserBinding::Url {
+                url, default_arg, ..
+            } => ResolvedBinding::Url(apply_url_template(
+                url,
+                name,
+                full_args,
+                default_arg.as_deref(),
+            )),
             UserBinding::Command { command, .. } => ResolvedBinding::Command(command.clone()),
         };
         Some((resolved, binding.overrides_builtin()))
@@ -159,7 +167,12 @@ impl BunnylolConfig {
 /// Apply a `{}` template substitution to a URL binding. `command` is stripped
 /// from the front of `full_args`, the remainder is URL-encoded, and
 /// substituted in. A template with no `{}` is returned as-is.
-fn apply_url_template(template: &str, command: &str, full_args: &str) -> String {
+fn apply_url_template(
+    template: &str,
+    command: &str,
+    full_args: &str,
+    default_arg: Option<&str>,
+) -> String {
     if !template.contains("{}") {
         return template.to_string();
     }
@@ -167,6 +180,10 @@ fn apply_url_template(template: &str, command: &str, full_args: &str) -> String 
         .strip_prefix(command)
         .map(|s| s.trim_start())
         .unwrap_or(full_args);
+    let remainder = match default_arg {
+        Some(default) if remainder.trim().is_empty() => default,
+        _ => remainder,
+    };
     let encoded = crate::utils::url_encoding::encode_url(remainder);
     template.replace("{}", &encoded)
 }
@@ -177,10 +194,14 @@ pub(super) fn format_user_binding_toml(name: &str, binding: &UserBinding) -> Str
     match binding {
         UserBinding::Url {
             url,
+            default_arg,
             description,
             override_builtin,
         } => {
             parts.push(format!("url = \"{}\"", escape_toml_string(url)));
+            if let Some(d) = default_arg {
+                parts.push(format!("default = \"{}\"", escape_toml_string(d)));
+            }
             if let Some(d) = description {
                 parts.push(format!("description = \"{}\"", escape_toml_string(d)));
             }
@@ -262,6 +283,7 @@ mod tests {
 
     fn url_binding(url: &str, override_builtin: bool) -> UserBinding {
         UserBinding::Url {
+            default_arg: None,
             url: url.to_string(),
             description: None,
             override_builtin,
@@ -406,6 +428,7 @@ mod tests {
             config.user_bindings.insert(
                 name.to_string(),
                 UserBinding::Url {
+                    default_arg: None,
                     url: format!("https://example.com/{}", name),
                     description: None,
                     override_builtin: false,
@@ -449,6 +472,7 @@ mod tests {
         config.user_bindings.insert(
             "cal".to_string(),
             UserBinding::Url {
+                default_arg: None,
                 url: "https://calendar.google.com/calendar/u/1/r".to_string(),
                 description: None,
                 override_builtin: false,
@@ -457,6 +481,7 @@ mod tests {
         config.user_bindings.insert(
             "jira".to_string(),
             UserBinding::Url {
+                default_arg: None,
                 url: "https://corp.atlassian.net/browse/{}".to_string(),
                 description: Some("Jira".to_string()),
                 override_builtin: false,
